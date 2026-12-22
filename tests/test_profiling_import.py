@@ -35,6 +35,7 @@ from sluice.gates.remv_assay import RemvAssay
 RUN_ID = "rww_20260101_4471"
 EXPERIMENT_ID = 4471
 SEQUENCING_RUN = "20260101_LH01234_0123_A22ABCDEF3"  # the plate: the run's LabKey batch
+LABKEY_RUN_NAME = "remv_20260101_4471"  # the run's name in LabKey: remv_<date>_<experiment>
 ASSAY = RemvAssay(project="lab/wastewater", assay_name="REMV")
 
 RUN_METADATA_TEMPLATE = """\
@@ -615,10 +616,22 @@ def test_import_run_sends_one_run_with_its_fields_rows_and_batch():
     assert payload == {
         "assayId": 391,
         "batchId": 77,
-        "name": RUN_ID,
+        "name": LABKEY_RUN_NAME,
         "properties": run_fields,
         "dataRows": result_rows,
     }
+
+
+def test_labkey_run_name_swaps_the_rww_prefix_for_remv():
+    assert remv_assay.labkey_run_name(RUN_ID) == LABKEY_RUN_NAME
+
+
+def test_labkey_run_name_keeps_a_re_run_suffix():
+    """Two REMV runs of one plate share a batch; the suffix keeps their names apart."""
+    assert (
+        remv_assay.labkey_run_name("rww_20261117_4472_vpd_extract")
+        == "remv_20261117_4472_vpd_extract"
+    )
 
 
 def test_import_run_refuses_an_answer_without_a_run_id():
@@ -738,7 +751,7 @@ def test_send_import_sends_the_run_once_and_reads_it_back(tmp_path):
     (payload,) = labkey_api.import_calls()
     assert payload["assayId"] == 397
     assert payload["batchId"] == 77
-    assert payload["name"] == RUN_ID
+    assert payload["name"] == LABKEY_RUN_NAME
 
 
 def test_send_import_skips_a_run_already_in_the_assay(tmp_path):

@@ -144,6 +144,16 @@ def find_or_create_batch(
     return new_batch.id
 
 
+def labkey_run_name(remv_run_id: str) -> str:
+    """The run's name in LabKey: REMV's run_id with ``rww_`` swapped for ``remv_``.
+
+    ``rww_20260101_4471`` becomes ``remv_20260101_4471`` (remv_<date>_<experiment>). A re-run
+    suffix such as ``_vpd_extract`` is kept, so two runs of one plate (one batch) stay apart.
+    Only the display name changes: the ``run_id`` field keeps REMV's id for the ledger check.
+    """
+    return "remv_" + remv_run_id.removeprefix("rww_")
+
+
 def import_run(
     labkey_api, assay_id: int, batch_id: int, run_fields: dict, result_rows: list[dict]
 ) -> int:
@@ -157,7 +167,9 @@ def import_run(
     """
     from labkey.experiment import Run
 
-    run = Run(name=run_fields["run_id"], properties=run_fields, data_rows=result_rows)
+    run = Run(
+        name=labkey_run_name(run_fields["run_id"]), properties=run_fields, data_rows=result_rows
+    )
     server_context = labkey_api.server_context
     response = server_context.make_request(
         server_context.build_url("assay", "importRun.api"),

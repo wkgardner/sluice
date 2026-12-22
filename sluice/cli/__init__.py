@@ -96,7 +96,7 @@ from sluice.gates.profiling_import import (
     prepare_import,
     send_import,
 )
-from sluice.gates.remv_assay import make_labkey_api_factory
+from sluice.gates.remv_assay import labkey_run_name, make_labkey_api_factory
 from sluice.gates.slack import make_notifier
 
 __all__ = ["app", "main"]
@@ -799,6 +799,7 @@ def import_remv_run(
 
     status_counts = collections.Counter(prepared.mapping_status_by_sample.values())
     _out.print(f"Run [cyan]{prepared.run_id}[/cyan]: all checks passed")
+    _out.print(f"  LabKey run name: {labkey_run_name(prepared.run_id)}")
     _out.print(f"  batch (sequencing run): {prepared.batch_name}")
     for field_name, field_value in prepared.run_fields.items():
         if field_name == "run_metadata":
