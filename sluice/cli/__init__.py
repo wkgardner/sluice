@@ -60,6 +60,7 @@ The flag is gone rather than ignored, so a script still passing it fails loudly 
 recording something other than what it says.
 """
 
+import collections
 import contextlib
 import dataclasses
 import getpass
@@ -89,6 +90,13 @@ from sluice.core.profile import REFERENCE_PROFILES, UnknownProfileError
 from sluice.doctor import Severity, run_doctor, worst
 from sluice.gates.detection import list_remote_runs
 from sluice.gates.profiles import PRODUCTION_PROFILES, PRODUCTION_VERSION
+from sluice.gates.profiling_import import (
+    ImportRefused,
+    assay_from_config,
+    prepare_import,
+    send_import,
+)
+from sluice.gates.remv_assay import make_labkey_api_factory
 from sluice.gates.slack import make_notifier
 
 __all__ = ["app", "main"]
@@ -748,6 +756,78 @@ def set_default_profile(
         control.set_default_profile,
         pipeline_version,
         registry=_registry(),
+    )
+
+
+@app.command("import-remv-run")
+def import_remv_run(
+    context: typer.Context,
+    results: str = typer.Option(
+        ..., "--results", help="The REMV run's results folder.", metavar="PATH"
+    ),
+    experiment: int = typer.Option(
+        ..., "--experiment", help="The run's LabKey experiment number."
+    ),
+    sequencing_run: str = typer.Option(
+        ...,
+        "--sequencing-run",
+        help="The sequencing-run folder the reads came from; names the LabKey batch.",
+    ),
+    do_import: bool = typer.Option(
+        False, "--import", help="Actually import. Without it, a dry run."
+    ),
+) -> None:
+    """Import one finished REMV run into the LabKey REMV assay, all or nothing.
+
+    The same checks and import as the [cyan]profiling_import[/cyan] gate, for runs
+    the gate never sees: runs stamped before production-v3.4, and REMV re-runs
+    launched by hand (a new VPD release, the other read filter).
+
+    [bold]A dry run unless given --import.[/bold] Every check runs and the run is
+    summarised; LabKey is not contacted and the key is not read. A run already
+    in the assay is left alone. Touches no sluice state, so it runs anywhere the
+    config does.
+    """
+    settings = _settings(context)
+    with _guard():
+        config = load_config(settings.config)
+    try:
+        prepared = prepare_import(results, experiment, sequencing_run)
+    except ImportRefused as refusal:
+        _err.print(f"[red]sluice: refused[/red], nothing sent to LabKey — {refusal}")
+        raise typer.Exit(EXIT_REFUSED) from None
+
+    status_counts = collections.Counter(prepared.mapping_status_by_sample.values())
+    _out.print(f"Run [cyan]{prepared.run_id}[/cyan]: all checks passed")
+    _out.print(f"  batch (sequencing run): {prepared.batch_name}")
+    for field_name, field_value in prepared.run_fields.items():
+        if field_name == "run_metadata":
+            field_value = f"<{len(field_value.splitlines())} lines of YAML>"
+        _out.print(f"  {field_name}: {field_value}")
+    _out.print(
+        f"  samples: {len(prepared.mapping_status_by_sample)} {dict(sorted(status_counts.items()))}"
+    )
+    _out.print(f"  result rows: {len(prepared.result_rows)}")
+
+    if not do_import:
+        _out.print("Dry run: LabKey not contacted. Pass --import to import.")
+        return
+
+    assay = assay_from_config(config)
+    try:
+        outcome = send_import(prepared, make_labkey_api_factory(config)(), assay)
+    except ImportRefused as refusal:
+        _err.print(f"[red]sluice: refused[/red] by LabKey — {refusal}")
+        raise typer.Exit(EXIT_REFUSED) from None
+    if outcome.already_imported:
+        _out.print(
+            f"Already imported: {prepared.run_id} is in the {assay.assay_name} assay. "
+            "Nothing sent."
+        )
+        return
+    _out.print(
+        f"[green]Imported[/green] {prepared.run_id}: run RowId {outcome.run_row_id} in "
+        f"batch {prepared.batch_name}, {outcome.imported_row_count} result rows."
     )
 
 

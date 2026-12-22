@@ -1205,6 +1205,24 @@ def test_migration_013_adds_authority_registered_column(tmp_path):
     assert column["dflt_value"] == "0"
 
 
+def test_migration_014_adds_profiling_imported_column(tmp_path):
+    """Migration 014 adds the ``profiling_import`` gate's column as ``INTEGER NOT NULL DEFAULT 0``.
+
+    Pre-existing rows land unsatisfied, which is correct: they never imported their REMV
+    results. Whether an old row is asked to is decided by its stamped profile (v3.4 on).
+    """
+    with initialized_connection(tmp_path / "state.db") as connection:
+        info = {
+            row["name"]: row for row in connection.execute("PRAGMA table_info(runs)")
+        }
+
+    assert "profiling_imported" in info, "migration 014 did not add the column"
+    column = info["profiling_imported"]
+    assert column["type"] == "INTEGER"
+    assert column["notnull"] == 1
+    assert column["dflt_value"] == "0"
+
+
 # --------------------------------------------------------------------------
 # Units 9-11 — the ``runs`` row primitives: insert_run, get_run, update_run.
 #
@@ -2228,12 +2246,12 @@ def test_migration_008_adds_downloaded_not_null_default_zero(tmp_path):
     assert column["dflt_value"] == "0"
 
 
-def test_migration_ladder_head_is_013(tmp_path):
-    """The ladder reaches 013 and records it.
+def test_migration_ladder_head_is_014(tmp_path):
+    """The ladder reaches 014 and records it.
 
-    Pins that the newest gate's migration (013, ``registration``) is actually wired
+    Pins that the newest gate's migration (014, ``profiling_import``) is actually wired
     into MIGRATIONS rather than merely defined — a gate whose column never lands
     would raise KeyError in reconcile on every look.
     """
     with initialized_connection(tmp_path / "state.db") as connection:
-        assert sluice.core.db.schema_version(connection) == 13
+        assert sluice.core.db.schema_version(connection) == 14

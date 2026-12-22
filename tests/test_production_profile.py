@@ -32,7 +32,8 @@ from sluice.core.profile import (
 
 PRODUCTION_VERSION = "production-v3.1"
 V3_2_VERSION = "production-v3.2"
-CURRENT_VERSION = "production-v3.3"
+V3_3_VERSION = "production-v3.3"
+CURRENT_VERSION = "production-v3.4"
 
 
 def test_production_profile_resolves_from_the_shipped_registry():
@@ -189,11 +190,32 @@ def test_v3_2_is_frozen_without_the_registration_gate():
     assert [gate.order for gate in profile.gates] == [0, 1, 2, 3, 4, 5]
 
 
-def test_v3_3_registers_samples_after_samplesheet_and_before_profiling():
-    """``production-v3.3`` is v3.2 plus ``registration``, every gate REQUIRED.
+def test_v3_3_is_frozen_without_the_profiling_import_gate():
+    """``production-v3.3`` is v3.2 plus ``registration``, every gate REQUIRED — no more.
 
     Registration sits right after samplesheet because it reads the samplesheet, and it comes
     before the slow compute so a registration problem surfaces before hours of pipeline work.
+    """
+    from sluice.gates.profiles import PRODUCTION_PROFILES
+
+    profile = load_profile(V3_3_VERSION, PRODUCTION_PROFILES)
+
+    assert [gate.id for gate in required_gates(profile)] == [
+        "experiment",
+        "download",
+        "checksum",
+        "samplesheet",
+        "registration",
+        "profiling",
+        "nvd",
+    ]
+    assert [gate.order for gate in profile.gates] == [0, 1, 2, 3, 4, 5, 6]
+
+
+def test_v3_4_imports_remv_results_right_after_profiling():
+    """``production-v3.4`` is v3.3 plus ``profiling_import``, between ``profiling`` and ``nvd``.
+
+    The import sits right after REMV so its results reach LabKey without waiting hours for NVD.
     """
     from sluice.gates.profiles import PRODUCTION_PROFILES
 
@@ -206,9 +228,11 @@ def test_v3_3_registers_samples_after_samplesheet_and_before_profiling():
         "samplesheet",
         "registration",
         "profiling",
+        "profiling_import",
         "nvd",
     ]
-    assert [gate.order for gate in profile.gates] == [0, 1, 2, 3, 4, 5, 6]
+    assert profile.applicability["profiling_import"] is Applicability.REQUIRED
+    assert [gate.order for gate in profile.gates] == [0, 1, 2, 3, 4, 5, 6, 7]
 
 
 def test_renumbering_for_v3_3_leaves_the_shipped_gate_objects_alone():
@@ -224,8 +248,7 @@ def test_renumbering_for_v3_3_leaves_the_shipped_gate_objects_alone():
     from sluice.gates.profiling import PROFILING
 
     gates_by_id = {
-        gate.id: gate
-        for gate in load_profile(CURRENT_VERSION, PRODUCTION_PROFILES).gates
+        gate.id: gate for gate in load_profile(V3_3_VERSION, PRODUCTION_PROFILES).gates
     }
 
     assert (PROFILING.order, NVD.order) == (4, 5)
@@ -233,8 +256,31 @@ def test_renumbering_for_v3_3_leaves_the_shipped_gate_objects_alone():
     assert gates_by_id["nvd"] == replace(NVD, order=6)
 
 
+def test_v3_4_renumbers_a_copy_of_nvd_and_uses_the_gate_objects_as_shipped():
+    """v3.4 moves a COPY of ``nvd`` to 7; ``profiling`` keeps v3.3's copy at 5.
+
+    ``PROFILING_IMPORT`` is new in v3.4, so it is listed as defined (order 6), not copied.
+    """
+    from dataclasses import replace
+
+    from sluice.gates.nvd import NVD
+    from sluice.gates.profiles import PRODUCTION_PROFILES
+    from sluice.gates.profiling import PROFILING
+    from sluice.gates.profiling_import import PROFILING_IMPORT
+
+    gates_by_id = {
+        gate.id: gate
+        for gate in load_profile(CURRENT_VERSION, PRODUCTION_PROFILES).gates
+    }
+
+    assert NVD.order == 5
+    assert gates_by_id["profiling"] == replace(PROFILING, order=5)
+    assert gates_by_id["profiling_import"] is PROFILING_IMPORT
+    assert gates_by_id["nvd"] == replace(NVD, order=7)
+
+
 def test_the_default_for_fresh_databases_is_the_newest_profile():
-    """``PRODUCTION_VERSION`` (what a fresh DB is seeded with) is v3.3.
+    """``PRODUCTION_VERSION`` (what a fresh DB is seeded with) is v3.4.
 
     An existing DB keeps its stored default until an operator runs
     ``sluice set-default-profile`` — ``prepare_database`` never overwrites it.

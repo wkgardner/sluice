@@ -114,6 +114,7 @@ in the file. These are the ones only you can answer:
 | **storage** | `local_staging_dir`, `disk_quota_root` |
 | **labkey** | `labkey_server`, `labkey_experiments_project`, `labkey_query` |
 | **sample registration** | `labkey_sample_registry_project`, `labkey_sample_registry_list`, `labkey_sample_authority_list` |
+| **remv import** | `labkey_remv_project`, `labkey_remv_assay`, `labkey_remv_api_key_file` |
 | **nvd** | `nvd_repo_dir`, `nvd_results_base` |
 | **nvd reference data** | `nvd_blast_db`, `nvd_blast_db_prefix`, `nvd_blast_db_version`, `nvd_taxonomy_dir`, `nvd_virus_index`, `nvd_virus_index_version` |
 | **nvd labkey upload** | `nvd_labkey_server`, `nvd_labkey_project_name`, `nvd_labkey_blast_fasta_list`, `nvd_labkey_blast_meta_hits_list`, `nvd_labkey_exp_id_guard_list` |
@@ -164,6 +165,22 @@ database is on an older profile. Then:
 The daemon reads the config only at startup, so an edit does nothing until it restarts. Registration
 uses the LabKey API key throughout; step 3 is when it first writes to a list, and step 4 is when it
 writes to the production one.
+
+**Switching live runs onto the REMV import** means `production-v3.4`, which includes registration
+and profiling, so finish their setup first. The import writes to LabKey from its first run: it has
+no dry-run setting, because a gate may not count itself done without doing its work.
+
+1. Fill in the **remv import** keys. `labkey_remv_project` is the LabKey folder holding the REMV
+   assay and `labkey_remv_assay` the assay's name. `labkey_remv_api_key_file` is a key file
+   (mode 600) whose account may **insert** in that folder. It can be the same file as
+   `labkey_api_key_file` if that key has the permission. `sluice doctor` checks the file is there,
+   not the permission.
+2. Dry-run the import on a finished run's results, from the daemon's host:
+   `sluice import-remv-run --results <results_base>/<exp>/results --experiment <exp> --sequencing-run <run folder>`.
+   It checks everything and contacts no one.
+3. Import one run by hand with `--import`, and look at it in LabKey under its plate's batch.
+4. `sluice set-default-profile production-v3.4` and restart the daemon. Every run detected after
+   that imports automatically.
 
 Two of these are worth extra care on CHTC:
 

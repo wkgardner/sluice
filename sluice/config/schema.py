@@ -590,6 +590,33 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
         probe=ProbeKind.NONE,
         required=False,
     ),
+    # -- REMV import ------------------------------------------------------
+    # The ``profiling_import`` gate's LabKey assay. Same server as the other LabKey
+    # gates, but its own folder and its own key: the assay lives in a different
+    # folder from the experiments, and the key must be allowed to insert there.
+    ConfigField(
+        "labkey_remv_project",
+        FieldKind.VALUE,
+        "remv import",
+        "LabKey folder path holding the REMV assay that REMV results are imported into.",
+        probe=ProbeKind.ENDPOINT,
+    ),
+    ConfigField(
+        "labkey_remv_assay",
+        FieldKind.VALUE,
+        "remv import",
+        "Name of the REMV assay design in that folder.",
+        probe=ProbeKind.ENDPOINT,
+    ),
+    ConfigField(
+        "labkey_remv_api_key_file",
+        FieldKind.SECRET_FILE,
+        "remv import",
+        "File containing a LabKey API key that may insert into the REMV assay's "
+        "folder. May be the same file as labkey_api_key_file if that key can.",
+        probe=ProbeKind.SECRET_READABLE,
+        home_relative="secrets/labkey_remv_api_key",
+    ),
     # -- Slack --------------------------------------------------------------
     ConfigField(
         "slack_enabled",

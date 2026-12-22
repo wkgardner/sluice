@@ -369,6 +369,9 @@ files, and the shortfall.
 | `profiling gate: ... exited N` | The REMV pipeline itself failed. | The message names the log (`profiling_log_dir/<experiment id>.log`). Read it, fix the cause, then clear the error — the run resumes from Nextflow's last checkpoint. **NVD waits until profiling passes.** |
 | `profiling gate: ... N task(s) never succeeded` | Nextflow exited 0 but some tasks failed on every attempt (the site config is ignoring task errors). A task that failed and then passed on a retry is not counted. | The message names the `execution_trace.txt`; its `FAILED` rows say which tasks. Fix and clear the error. |
 | `profiling gate: ... wrote no .../execution_trace.txt` | Nextflow exited 0 without producing a trace, so there is no evidence the work happened. | Read the log it names. Usually the pipeline stopped before starting any task (bad params file, schema validation). |
+| `profiling_import: ... REMV results refused, nothing sent to LabKey: ...` | REMV's results failed a check before LabKey was contacted: a sample whose virus calling did not finish `ok`, a missing or reshaped detection file, or a `run_metadata.yaml` missing a value. Nothing reached LabKey. | The reason names the sample, file or value. Fix the results (usually: re-run or repair REMV), then clear the error. **NVD waits until the import passes.** |
+| `profiling_import: ... LabKey import refused: ...` | LabKey answered in a way an all-or-nothing import cannot accept: no REMV assay in the folder, two batches with the plate's name, or a row count that did not read back. | Fix it in LabKey, then clear the error. **A row-count mismatch means the run IS in LabKey: delete that LabKey run first**, or the retry finds it, calls it already imported and passes. |
+| `unhandled ... in gate 'profiling_import'` | LabKey could not be reached, or rejected the import (a bad key, no Insert permission, a value it would not store). Its own message follows. | Check LabKey, the key file and its permission on the assay's folder, then clear the error. The import is one transaction, so nothing half-landed. |
 | `profiling_launch_base ... is inside local_staging_dir` | A configuration mistake, not a run problem. | Same rule as NVD's launch directory: local disk only. Fix the config and clear the error. |
 | `nvd_launch_base ... is inside local_staging_dir` | A configuration mistake, not a run problem. | The NVD launch directory must be on local disk, not the shared staging tree, or resuming silently does nothing. Fix the config and clear the error. |
 
@@ -480,6 +483,7 @@ Each run follows the profile it was stamped with when detected, for good, so not
 | `production-v3.1` | experiment → download → checksum → samplesheet → nvd |
 | `production-v3.2` | experiment → download → checksum → samplesheet → profiling → nvd |
 | `production-v3.3` | experiment → download → checksum → samplesheet → registration → profiling → nvd |
+| `production-v3.4` | experiment → download → checksum → samplesheet → registration → profiling → profiling_import → nvd |
 
 Which profile new runs get is switched with `sluice set-default-profile <version>`; `sluice status`
 shows the current one.
@@ -525,6 +529,23 @@ in `work/`). Its tables carry `run_id` `rww_<sequencing date>_<experiment id>`. 
 NVD, but on CHTC it still waits in the HTCondor queue. **If it fails, the run is quarantined
 and NVD does not start** until the cause is fixed and the error cleared. Its log is
 `profiling_log_dir/<experiment id>.log`, appended across retries like NVD's.
+
+**REMV's results go into LabKey right after REMV** (`production-v3.4` onward). `profiling_import`
+reads the results folder, checks all of it, then imports one REMV assay run holding every sample's
+EsViritu detections, in the batch named after the sequencing run (one batch per plate). It is all
+or nothing: one bad sample refuses the whole run, and LabKey saves the import in one transaction.
+A run whose `run_id` is already in the assay passes with nothing sent, so clearing an error and
+re-running is safe.
+
+Runs stamped with an older profile never run it. To import those, or a REMV re-run sluice did not
+launch, use the same checks and import by hand:
+
+```bash
+sluice import-remv-run --results <results folder> --experiment <id> --sequencing-run <run folder>
+# read the summary, then the same again with --import
+```
+
+Without `--import` it only checks and summarises; LabKey is not contacted.
 
 **Slack messages are plain text** (no emoji). The NVD and REMV "started" replies carry the run's Seqera Platform link (`… · monitor progress on Seqera: <link>`) once Nextflow has recorded it; with Tower off they just say "started".
 

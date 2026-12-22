@@ -693,6 +693,11 @@ def test_doctor_exits_zero_on_warnings_only(tmp_path, capsys, monkeypatch):
         labkey_sample_registry_project="Proj/Samples",
         labkey_sample_registry_list="example_registry_list",
         labkey_sample_authority_list="example_authority_list",
+        # The profiling_import gate's assay. Placeholders, as above; the key
+        # file only has to exist and be non-empty.
+        labkey_remv_project="Proj/Wastewater",
+        labkey_remv_assay="REMV",
+        labkey_remv_api_key_file=str(secret),
         slack_enabled=False,
     )
 

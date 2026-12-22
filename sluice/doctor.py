@@ -410,6 +410,11 @@ GATE_CONFIG_GROUPS: Mapping[str, tuple[str, ...]] = {
     "profiling": ("profiling", "storage"),
     # "labkey" for the server address and API key, shared with the experiment gate.
     "registration": ("labkey", "sample registration"),
+    # "labkey" for the server address; "profiling" because results_dir_for reads
+    # profiling_results_base, so both gates agree where the REMV results are.
+    # "storage" because the drift guard reads all of profiling.py, whose launch-dir
+    # check reads local_staging_dir; listing fewer modules would weaken the guard.
+    "profiling_import": ("labkey", "remv import", "profiling", "storage"),
 }
 
 # Config groups that are not a gate's. `sluice state` is universal; `slack`

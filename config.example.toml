@@ -241,6 +241,18 @@ profiling_log_dir = "~/.sluice/logs/profiling"
 # Optional — leave empty to switch it off.
 profiling_profile = "<profiling_profile>"
 
+[remv_import]
+
+# LabKey folder path holding the REMV assay that REMV results are imported into.
+labkey_remv_project = "<labkey_remv_project>"
+
+# Name of the REMV assay design in that folder.
+labkey_remv_assay = "<labkey_remv_assay>"
+
+# File containing a LabKey API key that may insert into the REMV assay's
+# folder. May be the same file as labkey_api_key_file if that key can.
+labkey_remv_api_key_file = "~/.sluice/secrets/labkey_remv_api_key"
+
 [slack]
 
 # Whether to post run notifications to Slack.

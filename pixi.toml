@@ -22,6 +22,7 @@ ruff = ">=0.14,<0.15"
 typer = "*"
 rich = "*"
 slack-sdk = "*"
+pyyaml = ">=6.0.3,<7"
 
 [pypi-dependencies]
 labkey = ">=3.4.0"

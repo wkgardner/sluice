@@ -26,7 +26,7 @@ flowchart LR
 
     subgraph pipeline ["Gates, in order, per sequencing run"]
         direction LR
-        experiment --> download --> checksum --> samplesheet --> registration --> profiling["profiling (REMV)"] --> nvd["nvd (NVD)"]
+        experiment --> download --> checksum --> samplesheet --> registration --> profiling["profiling (REMV)"] --> profiling_import --> nvd["nvd (NVD)"]
     end
 
     pipeline -. "gate fails" .-> quarantine["Run quarantined<br/>until an operator clears it"]
@@ -43,14 +43,15 @@ runs once per sequencing run, in order:
 | 3 | `samplesheet` | Writes the samplesheet both pipelines read |
 | 4 | `registration` | Registers the run's samples in LabKey and reports any it can't |
 | 5 | `profiling` | Runs the REMV Nextflow pipeline (Deacon, sylph, EsViritu) on HTCondor |
-| 6 | `nvd` | Runs the NVD Nextflow pipeline and uploads its hits to LabKey |
+| 6 | `profiling_import` | Imports REMV's virus detections into LabKey's REMV assay, all or nothing |
+| 7 | `nvd` | Runs the NVD Nextflow pipeline and uploads its hits to LabKey |
 
 Both Nextflow gates post a "started" message with a link to monitor the run on
 Seqera Platform. A failed gate **quarantines** the run (it stops, it never
 retries itself) until an operator fixes the cause and runs `sluice clear-error`.
 
 The gate list lives in a versioned **profile** (`sluice/gates/profiles.py`;
-currently `production-v3.3`). Each run is stamped with the profile it started
+currently `production-v3.4`). Each run is stamped with the profile it started
 under, so changing the pipeline never changes the rules for a run already in
 flight.
 

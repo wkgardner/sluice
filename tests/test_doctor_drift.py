@@ -40,6 +40,11 @@ _GATE_MODULES = {
     "nvd": ("sluice/gates/nvd.py",),
     "profiling": ("sluice/gates/profiling.py",),
     "registration": ("sluice/gates/registration.py", "sluice/gates/sample_registry.py"),
+    "profiling_import": (
+        "sluice/gates/profiling_import.py",
+        "sluice/gates/remv_assay.py",
+        "sluice/gates/profiling.py",
+    ),
 }
 
 
