@@ -143,6 +143,18 @@ nvd_profile = "<nvd_profile>"
 # Directory holding the BLAST database.
 nvd_blast_db = "<nvd_blast_db>"
 
+# The same BLAST database on each execute point's local disk (for example
+# /data/core_nt). When set, BLAST reads it there instead of from nvd_blast_db,
+# which stays the access-point path. Leave empty to read nvd_blast_db.
+# Optional — leave empty to switch it off.
+nvd_local_blast_db = "<nvd_local_blast_db>"
+
+# The symlinked mount nvd_blast_db sits under (for example /staging). Needed
+# with nvd_local_blast_db: the BLAST redirect restates the mapping user.config
+# gives this mount, resolving where it points at each launch.
+# Optional — leave empty to switch it off.
+nvd_staging_mount = "<nvd_staging_mount>"
+
 # BLAST database file prefix.
 nvd_blast_db_prefix = "<nvd_blast_db_prefix>"
 

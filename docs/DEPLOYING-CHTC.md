@@ -146,6 +146,23 @@ so the operator supplies two files:
 
 REMV pins its own Nextflow (≥ 26.04.0) in `pixi.toml`, so pixi on the host is all sluice needs.
 
+**BLAST from execute-point local disk** is optional and needs no new profile: it changes how the
+`nvd` gate launches, not which gates run. When the cluster keeps a copy of the BLAST database on
+each execute point's local disk (bind-mounted into containers by the admins), set
+`nvd_local_blast_db` to that path and `nvd_staging_mount` to the shared mount `nvd_blast_db` sits
+under (`/staging`), then restart the daemon. Leave `nvd_blast_db` on the shared path: the pipeline
+checks it on this machine. At each launch the gate writes `nvd-local-blast.config` next to the
+run's `nvd-params.yaml` and hands it to Nextflow last.
+
+A missed redirect is silent: BLAST still works, just slowly from the shared copy. On the first
+run, check both:
+
+```bash
+# every BLAST task's wrapper points at the local copy (must equal the BLAST task count)
+grep -l '<nvd_local_blast_db>' <nvd work dir>/*/*/.command.run | wc -l
+# BLAST %cpu in the trace: about 2600 when it waits on storage, about 12700 when it computes
+```
+
 **Switching live runs onto profiling** is a separate, deliberate step: deploy, fill in and
 `sluice doctor` the profiling keys, then `sluice set-default-profile production-v3.2`. Only runs
 detected after that get the new gate.

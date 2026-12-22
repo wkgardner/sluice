@@ -12,8 +12,10 @@ import pytest
 
 from sluice.core.gate import GateOutcome
 from sluice.gates.nvd import (
+    LOCAL_BLAST_OVERLAY_FILENAME,
     NVD,
     PARAMS_FILENAME,
+    build_local_blast_overlay,
     build_params_yaml,
     resolve_launch_dir,
     run_nvd_gate,
@@ -424,9 +426,7 @@ def test_the_gate_declares_its_place_in_the_pipeline():
 # The start announcement (ADR-0008).
 # ---------------------------------------------------------------------------
 
-WATCH_URL = (
-    "https://cloud.seqera.io/orgs/ExampleOrg/workspaces/nvd/watch/FakeRunId0001"
-)
+WATCH_URL = "https://cloud.seqera.io/orgs/ExampleOrg/workspaces/nvd/watch/FakeRunId0001"
 
 
 def test_the_start_is_announced_once_with_the_seqera_link(tmp_path):
@@ -476,3 +476,135 @@ def test_a_link_after_hundreds_of_warning_lines_is_still_found(tmp_path):
     run_nvd_gate(context, popen=fake_popen(output=output))
 
     assert announced == [WATCH_URL]
+
+
+# ---------------------------------------------------------------------------
+# Node-local BLAST database: the overlay that redirects BLAST off /staging.
+# ---------------------------------------------------------------------------
+
+
+def make_staging_mount(tmp_path):
+    """A symlinked mount like CHTC's: ``stage-mount`` -> ``mnt/cephfs-root/stage``.
+
+    Returns (the visible mount, the BLAST DB under it). ``realpath`` of either resolves
+    through the symlink, as ``/staging`` resolves to ``/mnt/htc-cephfs/kernel/root/staging``.
+    """
+    canonical_mount = tmp_path / "mnt" / "cephfs-root" / "stage"
+    (canonical_mount / "ref" / "blast_db").mkdir(parents=True)
+    visible_mount = tmp_path / "stage-mount"
+    visible_mount.symlink_to(canonical_mount)
+    return visible_mount, visible_mount / "ref" / "blast_db"
+
+
+def local_blast_context(tmp_path, **overrides):
+    visible_mount, blast_db = make_staging_mount(tmp_path)
+    settings = {
+        "nvd_blast_db": str(blast_db),
+        "nvd_local_blast_db": "/data/core_nt",
+        "nvd_staging_mount": str(visible_mount),
+    }
+    settings.update(overrides)
+    return make_context(tmp_path, **settings)
+
+
+def test_no_local_blast_db_means_no_overlay(tmp_path):
+    """Unset (or empty), the launch is exactly today's: BLAST reads nvd_blast_db."""
+    for local_blast_db in (None, ""):
+        run_directory = tmp_path / f"case-{local_blast_db!r}"
+        overrides = (
+            {} if local_blast_db is None else {"nvd_local_blast_db": local_blast_db}
+        )
+        context = make_context(run_directory, **overrides)
+        popen = fake_popen()
+
+        run_nvd_gate(context, popen=popen)
+
+        assert "--" not in popen.captured["command"]
+        assert not (context.workdir / LOCAL_BLAST_OVERLAY_FILENAME).exists()
+
+
+def test_the_overlay_is_passed_last_behind_a_double_dash(tmp_path):
+    """``nvd run`` forwards what follows ``--`` to Nextflow AFTER its own ``-c user.config``.
+
+    Later config files win in Nextflow, so the overlay must come last. Two plain ``-c``
+    flags would not do: ``nvd run`` would keep only the second as its own config and
+    silently drop user.config.
+    """
+    context = local_blast_context(tmp_path, nvd_profile="chtc_htc")
+    popen = fake_popen()
+
+    result = run_nvd_gate(context, popen=popen)
+
+    assert result.outcome is GateOutcome.SUCCESS
+    command = popen.captured["command"]
+    overlay_path = context.workdir / LOCAL_BLAST_OVERLAY_FILENAME
+    assert command[-3:] == ["--", "-c", str(overlay_path)]
+    assert command.index("--profile") < command.index("--")
+    assert overlay_path.is_file()
+
+
+def test_the_overlay_maps_both_db_paths_and_restates_the_staging_mount(tmp_path):
+    """Three rewrites, the canonical ones taken from the filesystem at launch.
+
+    Nextflow hands the plugin canonical paths, so the realpath key is the one that fires;
+    a stale hardcoded one would fail silently. Assigning pathMappings replaces the whole
+    map, so the general mount mapping from user.config must be restated.
+    """
+    visible_mount, blast_db = make_staging_mount(tmp_path)
+    canonical_mount = tmp_path / "mnt" / "cephfs-root" / "stage"
+
+    overlay = build_local_blast_overlay(
+        str(blast_db), "/data/core_nt", str(visible_mount)
+    )
+
+    assert f"'{canonical_mount / 'ref' / 'blast_db'}': '/data/core_nt'," in overlay
+    assert f"'{blast_db}': '/data/core_nt'," in overlay
+    assert f"'{canonical_mount}': '{visible_mount}'," in overlay
+    assert "params" not in overlay  # params.blast_db must stay the AP-visible path
+
+
+def test_the_overlay_gives_the_blast_processes_an_in_process_retry(tmp_path):
+    """BLAST may land on an EP whose local copy is missing (mid-rebuild): retry, then stop.
+
+    Without this the three processes inherit the pipeline's ``'finish'``, so one task on a
+    bad node stops the whole NVD run. After the retries it still stops, never ignores.
+    """
+    visible_mount, blast_db = make_staging_mount(tmp_path)
+
+    overlay = build_local_blast_overlay(
+        str(blast_db), "/data/core_nt", str(visible_mount)
+    )
+
+    assert (
+        "withName: 'MEGABLAST|BLASTN_CLASSIFY|EMIT_BEST_HIT_SEQUENCE_EVIDENCE'"
+        in overlay
+    )
+    assert "errorStrategy = { task.attempt <= 2 ? 'retry' : 'finish' }" in overlay
+    assert "maxRetries = 2" in overlay
+
+
+def test_a_local_db_without_the_staging_mount_fails_naming_the_key(tmp_path):
+    """Without the mount the overlay would drop user.config's mapping: refuse, never launch."""
+    context = local_blast_context(tmp_path, nvd_staging_mount="")
+    popen = fake_popen()
+
+    result = run_nvd_gate(context, popen=popen)
+
+    assert result.outcome is GateOutcome.FAILURE
+    assert "nvd_staging_mount" in result.reason
+    assert popen.captured == {}
+
+
+def test_the_overlay_is_rewritten_on_every_launch(tmp_path):
+    """A retry after a config change must not run on the previous attempt's overlay."""
+    context = local_blast_context(tmp_path)
+    run_nvd_gate(context, popen=fake_popen())
+    context.config["nvd_local_blast_db"] = "/data/core_nt_v2"
+
+    run_nvd_gate(context, popen=fake_popen())
+
+    overlay = (context.workdir / LOCAL_BLAST_OVERLAY_FILENAME).read_text(
+        encoding="utf-8"
+    )
+    assert "/data/core_nt_v2" in overlay
+    assert "'/data/core_nt'" not in overlay

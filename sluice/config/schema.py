@@ -375,6 +375,27 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
         probe=ProbeKind.PATH_EXISTS,
     ),
     ConfigField(
+        "nvd_local_blast_db",
+        FieldKind.VALUE,
+        "nvd reference data",
+        "The same BLAST database on each execute point's local disk (for example "
+        "/data/core_nt). When set, BLAST reads it there instead of from nvd_blast_db, "
+        "which stays the access-point path. Leave empty to read nvd_blast_db.",
+        # Lives on the execute points, not this machine, so doctor cannot look at it.
+        probe=ProbeKind.NONE,
+        required=False,
+    ),
+    ConfigField(
+        "nvd_staging_mount",
+        FieldKind.EXTERNAL_PATH,
+        "nvd reference data",
+        "The symlinked mount nvd_blast_db sits under (for example /staging). Needed "
+        "with nvd_local_blast_db: the BLAST redirect restates the mapping user.config "
+        "gives this mount, resolving where it points at each launch.",
+        probe=ProbeKind.PATH_EXISTS,
+        required=False,
+    ),
+    ConfigField(
         "nvd_blast_db_prefix",
         FieldKind.VALUE,
         "nvd reference data",
