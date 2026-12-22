@@ -797,7 +797,7 @@ def make_context(tmp_path, *, experiment_id=EXPERIMENT_ID, run_name=SEQUENCING_R
 
 
 def results_directory_for(tmp_path, experiment_id=EXPERIMENT_ID) -> Path:
-    return tmp_path / "profiling-results" / str(experiment_id) / "results"
+    return tmp_path / "profiling-results" / str(experiment_id) / "remv-results"
 
 
 def test_the_gate_imports_a_finished_run(tmp_path):

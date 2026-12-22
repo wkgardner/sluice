@@ -125,9 +125,9 @@ samplesheet. sluice launches it as
 
 ```
 pixi run --manifest-path <repo>/pixi.toml nextflow run <repo> -c <site config> \
-    -params-file <params.yaml> -work-dir <results_base>/<exp>/work \
-    -with-trace <results_base>/<exp>/results/pipeline_info/execution_trace.txt \
-    --input <samplesheet> --outdir <results_base>/<exp>/results \
+    -params-file <params.yaml> -work-dir <results_base>/<exp>/remv-work \
+    -with-trace <results_base>/<exp>/remv-results/pipeline_info/execution_trace.txt \
+    --input <samplesheet> --outdir <results_base>/<exp>/remv-results \
     --run_id rww_<sequencing date>_<exp> -resume
 ```
 
@@ -193,7 +193,7 @@ no dry-run setting, because a gate may not count itself done without doing its w
    `labkey_api_key_file` if that key has the permission. `sluice doctor` checks the file is there,
    not the permission.
 2. Dry-run the import on a finished run's results, from the daemon's host:
-   `sluice import-remv-run --results <results_base>/<exp>/results --experiment <exp> --sequencing-run <run folder>`.
+   `sluice import-remv-run --results <results_base>/<exp>/remv-results --experiment <exp> --sequencing-run <run folder>`.
    It checks everything and contacts no one.
 3. Import one run by hand with `--import`, and look at it in LabKey under its plate's batch.
 4. `sluice set-default-profile production-v3.4` and restart the daemon. Every run detected after
