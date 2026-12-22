@@ -580,8 +580,11 @@ CONFIG_FIELDS: tuple[ConfigField, ...] = (
         "profiling_results_base",
         FieldKind.EXTERNAL_PATH,
         "profiling",
-        "Base directory for per-experiment profiling results and work trees. "
-        "Must be on the shared staging tree so compute nodes can reach it.",
+        "Base directory for per-experiment profiling results and work trees: "
+        "REMV writes <base>/<experiment id>/remv-results and remv-work. Set it "
+        "to the same directory as nvd_results_base so both pipelines' folders "
+        "sit side by side under each experiment. Must be on the shared staging "
+        "tree so compute nodes can reach it.",
         probe=ProbeKind.PATH_EXISTS,
     ),
     ConfigField(

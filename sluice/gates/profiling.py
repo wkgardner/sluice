@@ -120,10 +120,29 @@ def resolve_profiling_launch_dir(config, experiment_id) -> pathlib.Path:
     return launch_base / str(experiment_id)
 
 
+# REMV's two folders under each experiment. Named to sit beside NVD's
+# ``nvd-results`` and ``nvd-work`` when ``profiling_results_base`` is the same
+# directory as ``nvd_results_base``: one ``<base>/<experiment id>/`` per run,
+# holding every pipeline's results and work trees as siblings.
+REMV_RESULTS_DIRNAME = "remv-results"
+REMV_WORK_DIRNAME = "remv-work"
+
+
 def results_dir_for(config, experiment_id) -> pathlib.Path:
     """This experiment's published REMV results directory (REMV's ``outdir``)."""
     return (
-        pathlib.Path(config["profiling_results_base"]) / str(experiment_id) / "results"
+        pathlib.Path(config["profiling_results_base"])
+        / str(experiment_id)
+        / REMV_RESULTS_DIRNAME
+    )
+
+
+def work_dir_for(config, experiment_id) -> pathlib.Path:
+    """This experiment's REMV Nextflow work tree (``-work-dir``), beside its results."""
+    return (
+        pathlib.Path(config["profiling_results_base"])
+        / str(experiment_id)
+        / REMV_WORK_DIRNAME
     )
 
 
@@ -167,7 +186,7 @@ def build_profiling_command(
         "-params-file",
         str(config["profiling_params_file"]),
         "-work-dir",
-        f"{config['profiling_results_base']}/{experiment_id}/work",
+        str(work_dir_for(config, experiment_id)),
         "-with-trace",
         str(results_dir / TRACE_RELATIVE_PATH),
         "-ansi-log",

@@ -526,8 +526,10 @@ right after the samplesheet. It posts a report to the run's Slack thread:
   `reset-gate` cannot backfill them.
 
 **Profiling (REMV) runs before NVD** — Deacon host depletion, read QC, then sylph and EsViritu
-viral calls, published under `profiling_results_base/<experiment id>/results/` (work tree beside it
-in `work/`). Its tables carry `run_id` `rww_<sequencing date>_<experiment id>`. It is quicker than
+viral calls, published under `profiling_results_base/<experiment id>/remv-results/` (work tree beside it
+in `remv-work/`, both next to NVD's `nvd-results/` and `nvd-work/`). Runs profiled before this
+layout keep their results in the old `<experiment id>/results/` folders; point
+`sluice import-remv-run --results` at those by hand. Its tables carry `run_id` `rww_<sequencing date>_<experiment id>`. It is quicker than
 NVD, but on CHTC it still waits in the HTCondor queue. **If it fails, the run is quarantined
 and NVD does not start** until the cause is fixed and the error cleared. Its log is
 `profiling_log_dir/<experiment id>.log`, appended across retries like NVD's.

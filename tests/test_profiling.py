@@ -63,7 +63,7 @@ def trace_path_for(context) -> pathlib.Path:
     return (
         pathlib.Path(context.config["profiling_results_base"])
         / str(experiment_id)
-        / "results"
+        / "remv-results"
         / "pipeline_info"
         / "execution_trace.txt"
     )
@@ -192,8 +192,12 @@ def test_the_command_carries_the_operator_files_and_per_run_paths(tmp_path):
     assert value_after("-c") == config["profiling_site_config"]
     assert value_after("-params-file") == config["profiling_params_file"]
     assert value_after("--input") == str(samplesheet.absolute())
-    assert value_after("--outdir") == f"{config['profiling_results_base']}/4471/results"
-    assert value_after("-work-dir") == f"{config['profiling_results_base']}/4471/work"
+    # REMV's folders sit beside NVD's under the experiment: <base>/<exp>/remv-*.
+    assert (
+        value_after("--outdir")
+        == f"{config['profiling_results_base']}/4471/remv-results"
+    )
+    assert value_after("-work-dir") == f"{config['profiling_results_base']}/4471/remv-work"
     assert value_after("-with-trace") == str(trace_path_for(context))
     assert value_after("--run_id") == "rww_20261106_4471"
     assert "-resume" in command
